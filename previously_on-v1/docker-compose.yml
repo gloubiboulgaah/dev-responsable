@@ -1,0 +1,41 @@
+services:
+    mongo:
+        image: mongo:8
+        environment:
+            MONGO_INITDB_DATABASE: previously_on
+        volumes:
+            - mongo_data:/data/db
+            - ./init-mongo.js:/docker-entrypoint-initdb.d/init-mongo.js:ro
+        ports:
+            - "27017:27017"
+        healthcheck:
+            test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+            interval: 10s
+            timeout: 5s
+            retries: 5
+
+    api:
+        build: ./go-api
+        environment:
+            PORT: 8080
+            MONGODB_URI: mongodb://mongo:27017
+            MONGODB_DATABASE: previously_on
+            JWT_SECRET: ${JWT_SECRET:-changeme_in_production}
+            CORS_ALLOWED_ORIGINS: http://localhost:3000
+        ports:
+            - "8081:8080"
+        depends_on:
+            mongo:
+                condition: service_healthy
+
+    web:
+        build: ./web
+        environment:
+            API_URL: http://api:8080
+        ports:
+            - "3000:3000"
+        depends_on:
+            - api
+
+volumes:
+    mongo_data:
